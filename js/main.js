@@ -126,6 +126,41 @@ function getPosition(timeout = 12000) {
   });
 }
 
+// Exige GPS ligado: a foto do painel só é liberada depois que a localização é capturada
+async function acquireGeo(kind) {
+  const gpsEl = $(`#${kind}-gps`);
+  const field = $(`#${kind}-photo`).closest('.file-field');
+  const stateKey = kind === 'start' ? 'startGeo' : 'endGeo';
+  state[stateKey] = null;
+  field.classList.add('locked');
+  gpsEl.className = 'gps-status';
+  gpsEl.innerHTML = `${icon('my_location')} Capturando localização…`;
+  try {
+    const c = await getPosition();
+    state[stateKey] = { lat: c.latitude, lng: c.longitude };
+    gpsEl.className = 'gps-status ok';
+    gpsEl.innerHTML = `${icon('check_circle')} Localização capturada (precisão ~${Math.round(c.accuracy)} m)`;
+    field.classList.remove('locked');
+  } catch (err) {
+    gpsEl.className = 'gps-status err';
+    gpsEl.innerHTML = `${icon('location_off')} Ligue o GPS e permita a localização para continuar. <button type="button" class="btn btn-flat" data-retry-gps="${kind}">Tentar novamente</button>`;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-retry-gps]');
+  if (r) acquireGeo(r.dataset.retryGps);
+});
+
+['start', 'end'].forEach((kind) => {
+  $(`#${kind}-photo`).addEventListener('click', (e) => {
+    if ($(`#${kind}-photo`).closest('.file-field').classList.contains('locked')) {
+      e.preventDefault();
+      toast('Ligue o GPS e permita a localização para tirar a foto do painel.', 'warn');
+    }
+  });
+});
+
 async function compressImage(file, maxW = 1280, quality = 0.7) {
   let bitmap;
   try {
@@ -242,7 +277,7 @@ document.addEventListener('click', (e) => {
 document.querySelectorAll('.file-field input[type="file"]').forEach((input) => {
   input.addEventListener('change', () => {
     const hint = input.closest('.file-field')?.querySelector('.file-hint');
-    if (hint) hint.textContent = input.files[0] ? input.files[0].name : 'Toque para tirar a foto';
+    if (hint) hint.textContent = input.files[0] ? input.files[0].name : 'Toque para tirar a foto do painel';
   });
 });
 
@@ -455,23 +490,9 @@ async function openStartModal(vehicleId) {
   $('#start-photo').value = '';
   state.startGeo = null;
 
-  const gpsEl = $('#start-gps');
-  gpsEl.className = 'gps-status';
-  gpsEl.innerHTML = `${icon('my_location')} Capturando localização…`;
-
   openModal('modal-start');
-
-  try {
-    const c = await getPosition();
-    state.startGeo = { lat: c.latitude, lng: c.longitude };
-    gpsEl.className = 'gps-status ok';
-    gpsEl.innerHTML = `${icon('check_circle')} Localização capturada (precisão ~${Math.round(c.accuracy)} m)`;
-  } catch (err) {
-    gpsEl.className = 'gps-status err';
-    gpsEl.innerHTML = `${icon('location_off')} ${err.message}. A viagem poderá ser registrada sem GPS inicial.`;
-  }
-
   $('#start-confirm').dataset.vehicleId = vehicleId;
+  await acquireGeo('start');
 }
 
 $('#start-confirm').addEventListener('click', async () => {
@@ -481,7 +502,8 @@ $('#start-confirm').addEventListener('click', async () => {
   const photo = $('#start-photo').files[0];
 
   if (!km || km < 0 || Number.isNaN(km)) return toast('Informe a quilometragem atual.', 'warn');
-  if (!photo) return toast('Tire a foto da retirada (obrigatória).', 'warn');
+  if (!state.startGeo) return toast('Ligue o GPS: a localização é obrigatória.', 'warn');
+  if (!photo) return toast('Tire a foto do painel (obrigatória).', 'warn');
 
   btn.disabled = true;
   btn.textContent = 'Registrando…';
@@ -538,21 +560,8 @@ async function openEndModal() {
   $('#end-photo').value = '';
   state.endGeo = null;
 
-  const gpsEl = $('#end-gps');
-  gpsEl.className = 'gps-status';
-  gpsEl.innerHTML = `${icon('my_location')} Capturando localização…`;
-
   openModal('modal-end');
-
-  try {
-    const c = await getPosition();
-    state.endGeo = { lat: c.latitude, lng: c.longitude };
-    gpsEl.className = 'gps-status ok';
-    gpsEl.innerHTML = `${icon('check_circle')} Localização capturada (precisão ~${Math.round(c.accuracy)} m)`;
-  } catch (err) {
-    gpsEl.className = 'gps-status err';
-    gpsEl.innerHTML = `${icon('location_off')} ${err.message}. A viagem poderá ser registrada sem GPS final.`;
-  }
+  await acquireGeo('end');
 }
 
 $('#end-confirm').addEventListener('click', async () => {
@@ -564,7 +573,8 @@ $('#end-confirm').addEventListener('click', async () => {
   const photo = $('#end-photo').files[0];
 
   if (!km || km < 0 || Number.isNaN(km)) return toast('Informe a quilometragem final.', 'warn');
-  if (!photo) return toast('Tire a foto da devolução (obrigatória).', 'warn');
+  if (!state.endGeo) return toast('Ligue o GPS: a localização é obrigatória.', 'warn');
+  if (!photo) return toast('Tire a foto do painel (obrigatória).', 'warn');
   if (km < Number(t.start_km)) {
     const ok = confirm(`A quilometragem final (${fmtKm(km)}) é menor que a inicial (${fmtKm(t.start_km)}). Continuar mesmo assim?`);
     if (!ok) return;
