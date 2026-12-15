@@ -771,72 +771,101 @@ document.addEventListener('visibilitychange', () => {
 // ============================================================
 // Histórico
 // ============================================================
-async function loadHistory() {
-  const box = $('#history-content');
-  box.innerHTML = '<div class="loading"><div class="spinner"></div>Carregando…</div>';
+const HISTORY_PAGE = 30;
+let historyReq = 0;
 
-  try {
-    const { data: trips, error } = await supabase
-      .from('trips')
-      .select('*')
-      .order('started_at', { ascending: false })
-      .limit(1000);
-    if (error) throw error;
-    state.historyTrips = trips || [];
+function historyRange() {
+  const date = $('#f-date').value;
+  const time = $('#f-time').value;
+  if (!date) return null;
+  if (time) {
+    const t = new Date(`${date}T${time}:00`);
+    return { from: t, to: t, exact: true };
+  }
+  return {
+    from: new Date(`${date}T00:00:00`),
+    to: new Date(`${date}T23:59:59.999`),
+    exact: false,
+  };
+}
 
-    const sel = $('#f-vehicle');
-    const cur = sel.value;
-    sel.innerHTML = '<option value="">Todos</option>' +
-      state.vehicles.map((v) => `<option value="${v.id}">${escapeHtml(v.placa)}</option>`).join('');
-    sel.value = cur;
-
-    renderHistory();
-  } catch (err) {
-    box.innerHTML = `<div class="empty-state">${icon('error_outline', 'big-icon')}Erro ao carregar histórico.<br><small>${escapeHtml(err.message || '')}</small></div>`;
+function updateHistoryHint() {
+  const hint = $('#f-hint');
+  if ($('#f-time').value && !$('#f-date').value) {
+    hint.textContent = 'Escolha também a data para filtrar pelo horário.';
+  } else if ($('#f-date').value && $('#f-time').value) {
+    hint.textContent = 'Mostrando quem estava com o veículo nesse dia e horário.';
+  } else if ($('#f-date').value) {
+    hint.textContent = 'Mostrando as viagens que aconteceram nesse dia.';
+  } else {
+    hint.textContent = 'Informe data e horário para ver quem estava com o veículo naquele momento.';
   }
 }
 
-// Filtro: veículo + data (+ horário). Com data e horário mostra quem estava
-// com o carro naquele instante (viagem em andamento nesse momento).
-function filterTrips(trips) {
-  const vehicleId = $('#f-vehicle').value;
-  const date = $('#f-date').value;
-  const time = $('#f-time').value;
-  const now = Date.now();
-  const hint = $('#f-hint');
-  hint.textContent = '';
+// Os filtros são aplicados no banco (qualquer época) e a lista é paginada.
+async function loadHistory(append = false) {
+  const box = $('#history-content');
+  const moreBtn = $('#history-more');
+  const req = ++historyReq;
+  updateHistoryHint();
 
-  let out = trips;
-  if (vehicleId) out = out.filter((t) => t.vehicle_id === vehicleId);
+  if (!append) {
+    state.historyTrips = [];
+    box.innerHTML = '<div class="loading"><div class="spinner"></div>Carregando…</div>';
+    moreBtn.hidden = true;
 
-  if (date) {
-    let from, to;
-    if (time) {
-      from = to = new Date(`${date}T${time}:00`).getTime();
-      hint.textContent = 'Mostrando quem estava com o veículo nesse dia e horário.';
-    } else {
-      from = new Date(`${date}T00:00:00`).getTime();
-      to = new Date(`${date}T23:59:59.999`).getTime();
-      hint.textContent = 'Mostrando viagens que ocorreram nesse dia.';
-    }
-    out = out.filter((t) => {
-      const s = new Date(t.started_at).getTime();
-      const e = t.ended_at ? new Date(t.ended_at).getTime() : now;
-      return s <= to && e >= from;
-    });
-  } else if (time) {
-    hint.textContent = 'Escolha também a data para filtrar pelo horário.';
+    const sel = $('#f-vehicle');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Todos os veículos</option>' +
+      state.vehicles.map((v) => `<option value="${v.id}">${escapeHtml(v.placa)}</option>`).join('');
+    sel.value = cur;
+  } else {
+    moreBtn.disabled = true;
+    moreBtn.textContent = 'Carregando…';
   }
-  return out;
+
+  try {
+    const offset = state.historyTrips.length;
+    let q = supabase
+      .from('trips')
+      .select('*')
+      .order('started_at', { ascending: false })
+      .range(offset, offset + HISTORY_PAGE - 1);
+
+    const vehicleId = $('#f-vehicle').value;
+    if (vehicleId) q = q.eq('vehicle_id', vehicleId);
+
+    const r = historyRange();
+    if (r) {
+      // viagem em andamento no intervalo: começou antes do fim e terminou depois do início (ou ainda está aberta)
+      q = q.lte('started_at', r.to.toISOString())
+           .or(`ended_at.is.null,ended_at.gte.${r.from.toISOString()}`);
+    }
+
+    const { data, error } = await q;
+    if (req !== historyReq) return; // chegou resposta de uma consulta antiga
+    if (error) throw error;
+
+    state.historyTrips = state.historyTrips.concat(data || []);
+    state.historyHasMore = (data || []).length === HISTORY_PAGE;
+    renderHistory();
+  } catch (err) {
+    if (req !== historyReq) return;
+    box.innerHTML = `<div class="empty-state">${icon('error_outline', 'big-icon')}Erro ao carregar histórico.<br><small>${escapeHtml(err.message || '')}</small></div>`;
+  } finally {
+    moreBtn.disabled = false;
+    moreBtn.textContent = 'Carregar mais';
+  }
 }
 
 function renderHistory() {
   const box = $('#history-content');
-  const all = state.historyTrips || [];
-  const trips = filterTrips(all);
+  const trips = state.historyTrips || [];
+  $('#history-more').hidden = !state.historyHasMore;
 
   if (!trips.length) {
-    box.innerHTML = `<div class="empty-state">${icon('history', 'big-icon')}${all.length ? 'Nenhuma viagem com esses filtros.' : 'Nenhuma viagem registrada ainda.'}</div>`;
+    const filtered = $('#f-vehicle').value || $('#f-date').value;
+    box.innerHTML = `<div class="empty-state">${icon('history', 'big-icon')}${filtered ? 'Nenhuma viagem com esses filtros.' : 'Nenhuma viagem registrada ainda.'}</div>`;
     return;
   }
 
@@ -876,13 +905,18 @@ function renderHistory() {
   });
 }
 
-['f-vehicle', 'f-date', 'f-time'].forEach((id) => $('#' + id).addEventListener('input', renderHistory));
+['f-vehicle', 'f-date', 'f-time'].forEach((id) => $('#' + id).addEventListener('change', () => {
+  // horário sem data não filtra nada: espera a data
+  if (id === 'f-time' && !$('#f-date').value) return updateHistoryHint();
+  loadHistory();
+}));
 $('#f-clear').addEventListener('click', () => {
   $('#f-vehicle').value = '';
   $('#f-date').value = '';
   $('#f-time').value = '';
-  renderHistory();
+  loadHistory();
 });
+$('#history-more').addEventListener('click', () => loadHistory(true));
 
 // ============================================================
 // Detalhe da viagem (mapa + fotos)

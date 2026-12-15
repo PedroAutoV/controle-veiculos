@@ -80,19 +80,32 @@
     <section id="view-history" hidden>
       <h2 class="section-title">Histórico de viagens</h2>
       <div class="filters" id="history-filters">
-        <label>Veículo
-          <select id="f-vehicle"><option value="">Todos</option></select>
-        </label>
-        <label>Data
-          <input type="date" id="f-date">
-        </label>
-        <label>Horário (quem estava com o carro)
-          <input type="time" id="f-time">
-        </label>
-        <button class="btn btn-flat" id="f-clear" type="button">Limpar filtros</button>
-        <p class="filter-hint" id="f-hint"></p>
+        <div class="filters-head">
+          <span class="material-icons">filter_list</span>
+          <span class="filters-title">Filtros</span>
+          <button class="btn btn-flat" id="f-clear" type="button">Limpar</button>
+        </div>
+        <div class="ff">
+          <span class="material-icons ff-icon">directions_car</span>
+          <label for="f-vehicle">Veículo</label>
+          <select id="f-vehicle"><option value="">Todos os veículos</option></select>
+        </div>
+        <div class="ff-row">
+          <div class="ff">
+            <span class="material-icons ff-icon">event</span>
+            <label for="f-date">Data</label>
+            <input type="date" id="f-date">
+          </div>
+          <div class="ff">
+            <span class="material-icons ff-icon">schedule</span>
+            <label for="f-time">Horário</label>
+            <input type="time" id="f-time">
+          </div>
+        </div>
+        <p class="filter-hint" id="f-hint">Informe data e horário para ver quem estava com o veículo naquele momento.</p>
       </div>
       <div id="history-content"></div>
+      <button class="btn btn-flat btn-block" id="history-more" type="button" hidden>Carregar mais</button>
     </section>
 
   </main>
