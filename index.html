@@ -111,12 +111,11 @@
         <label for="start-km">Quilometragem atual *</label>
       </div>
 
-      <label class="file-field">
+      <div class="file-field locked" id="start-photo" role="button" tabindex="0" data-camera="start">
         <span class="material-icons">photo_camera</span>
         <span class="file-label-text">Foto do painel (retirada) <em>*</em></span>
         <span class="file-hint" id="start-photo-hint">Ligue o GPS para liberar a câmera</span>
-        <input type="file" id="start-photo" accept="image/*" capture="environment">
-      </label>
+      </div>
 
       <div class="gps-status" id="start-gps">
         <span class="material-icons">my_location</span> Localização: aguardando…
@@ -144,12 +143,11 @@
         <label for="end-km">Quilometragem final *</label>
       </div>
 
-      <label class="file-field">
+      <div class="file-field locked" id="end-photo" role="button" tabindex="0" data-camera="end">
         <span class="material-icons">photo_camera</span>
         <span class="file-label-text">Foto do painel (devolução) <em>*</em></span>
         <span class="file-hint" id="end-photo-hint">Ligue o GPS para liberar a câmera</span>
-        <input type="file" id="end-photo" accept="image/*" capture="environment">
-      </label>
+      </div>
 
       <div class="gps-status" id="end-gps">
         <span class="material-icons">my_location</span> Localização: aguardando…
@@ -187,5 +185,21 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="./js/main.js"></script>
+
+  <!-- ====== CÂMERA AO VIVO (sem galeria) ====== -->
+  <div class="modal" id="modal-camera" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="material-icons modal-icon">photo_camera</span>
+        <h2>Foto do painel</h2>
+      </div>
+      <video id="cam-video" autoplay playsinline muted style="width:100%;border-radius:4px;background:#000"></video>
+      <p class="modal-vehicle" id="cam-msg">Enquadre o painel (KM) e toque em Tirar foto.</p>
+      <div class="modal-actions">
+        <button class="btn btn-flat" id="cam-cancel" type="button">Cancelar</button>
+        <button class="btn btn-raised btn-primary" id="cam-shoot" type="button">Tirar foto</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

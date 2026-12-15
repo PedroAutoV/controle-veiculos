@@ -129,7 +129,7 @@ function getPosition(timeout = 12000) {
 // Exige GPS ligado: a foto do painel só é liberada depois que a localização é capturada
 async function acquireGeo(kind) {
   const gpsEl = $(`#${kind}-gps`);
-  const field = $(`#${kind}-photo`).closest('.file-field');
+  const field = $(`#${kind}-photo`);
   const stateKey = kind === 'start' ? 'startGeo' : 'endGeo';
   state[stateKey] = null;
   field.classList.add('locked');
@@ -152,14 +152,6 @@ document.addEventListener('click', (e) => {
   if (r) acquireGeo(r.dataset.retryGps);
 });
 
-['start', 'end'].forEach((kind) => {
-  $(`#${kind}-photo`).addEventListener('click', (e) => {
-    if ($(`#${kind}-photo`).closest('.file-field').classList.contains('locked')) {
-      e.preventDefault();
-      toast('Ligue o GPS e permita a localização para tirar a foto do painel.', 'warn');
-    }
-  });
-});
 
 async function compressImage(file, maxW = 1280, quality = 0.7) {
   let bitmap;
@@ -225,6 +217,74 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 function openModal(id) { $('#' + id).hidden = false; }
 function closeModal(id) { $('#' + id).hidden = true; }
 
+// ---------- Câmera ao vivo (sem galeria: evita fraude) ----------
+state.photos = { start: null, end: null };
+let camStream = null;
+let camKind = null;
+
+function stopCamera() {
+  if (camStream) camStream.getTracks().forEach((t) => t.stop());
+  camStream = null;
+  $('#cam-video').srcObject = null;
+  closeModal('modal-camera');
+}
+
+function resetPhoto(kind) {
+  state.photos[kind] = null;
+  $(`#${kind}-photo-hint`).textContent = 'Ligue o GPS para liberar a câmera';
+}
+
+async function openCamera(kind) {
+  const field = $(`#${kind}-photo`);
+  if (field.classList.contains('locked')) {
+    return toast('Ligue o GPS e permita a localização para tirar a foto do painel.', 'warn');
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    return toast('Câmera indisponível. Abra o app pelo endereço https.', 'error');
+  }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 } },
+      audio: false,
+    });
+  } catch {
+    return toast('Permita o acesso à câmera para continuar.', 'error');
+  }
+  camKind = kind;
+  $('#cam-video').srcObject = camStream;
+  openModal('modal-camera');
+}
+
+$('#cam-cancel').addEventListener('click', stopCamera);
+
+$('#cam-shoot').addEventListener('click', () => {
+  const v = $('#cam-video');
+  if (!v.videoWidth) return toast('Aguarde a câmera abrir.', 'warn');
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth;
+  c.height = v.videoHeight;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(v, 0, 0);
+  const stamp = new Date().toLocaleString('pt-BR');
+  ctx.font = `${Math.round(c.height / 28)}px sans-serif`;
+  ctx.fillStyle = 'rgba(0,0,0,.6)';
+  ctx.fillRect(0, c.height - c.height / 18, c.width, c.height / 18);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(stamp, 12, c.height - c.height / 60);
+  const kind = camKind;
+  c.toBlob((blob) => {
+    state.photos[kind] = blob;
+    $(`#${kind}-photo-hint`).textContent = 'Foto tirada ✓ (toque para refazer)';
+    stopCamera();
+  }, 'image/jpeg', 0.85);
+});
+
+document.querySelectorAll('[data-camera]').forEach((el) => {
+  el.addEventListener('click', () => openCamera(el.dataset.camera));
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openCamera(el.dataset.camera); });
+});
+
+
 document.querySelectorAll('[data-close]').forEach((btn) => {
   btn.addEventListener('click', () => btn.closest('.modal').hidden = true);
 });
@@ -274,12 +334,6 @@ document.addEventListener('click', (e) => {
 });
 
 // Mostra o nome do arquivo escolhido no campo de foto
-document.querySelectorAll('.file-field input[type="file"]').forEach((input) => {
-  input.addEventListener('change', () => {
-    const hint = input.closest('.file-field')?.querySelector('.file-hint');
-    if (hint) hint.textContent = input.files[0] ? input.files[0].name : 'Toque para tirar a foto do painel';
-  });
-});
 
 $('#auth-toggle').addEventListener('click', () => {
   state.authMode = state.authMode === 'login' ? 'signup' : 'login';
@@ -487,7 +541,7 @@ async function openStartModal(vehicleId) {
   $('#start-vehicle').innerHTML =
     `<span class="plate">${escapeHtml(v.placa)}</span> &nbsp; ${escapeHtml(v.descricao || '')}`;
   $('#start-km').value = '';
-  $('#start-photo').value = '';
+  resetPhoto('start');
   state.startGeo = null;
 
   openModal('modal-start');
@@ -499,7 +553,7 @@ $('#start-confirm').addEventListener('click', async () => {
   const btn = $('#start-confirm');
   const vehicleId = btn.dataset.vehicleId;
   const km = parseFloat($('#start-km').value);
-  const photo = $('#start-photo').files[0];
+  const photo = state.photos.start;
 
   if (!km || km < 0 || Number.isNaN(km)) return toast('Informe a quilometragem atual.', 'warn');
   if (!state.startGeo) return toast('Ligue o GPS: a localização é obrigatória.', 'warn');
@@ -557,7 +611,7 @@ async function openEndModal() {
   $('#end-vehicle').innerHTML =
     `<span class="plate">${escapeHtml(v.placa || '—')}</span> &nbsp; Retirado às ${fmtTime(t.started_at)} • KM inicial ${fmtKm(t.start_km)}`;
   $('#end-km').value = '';
-  $('#end-photo').value = '';
+  resetPhoto('end');
   state.endGeo = null;
 
   openModal('modal-end');
@@ -570,7 +624,7 @@ $('#end-confirm').addEventListener('click', async () => {
   if (!t) return;
 
   const km = parseFloat($('#end-km').value);
-  const photo = $('#end-photo').files[0];
+  const photo = state.photos.end;
 
   if (!km || km < 0 || Number.isNaN(km)) return toast('Informe a quilometragem final.', 'warn');
   if (!state.endGeo) return toast('Ligue o GPS: a localização é obrigatória.', 'warn');
