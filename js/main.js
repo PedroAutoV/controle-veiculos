@@ -772,6 +772,19 @@ document.addEventListener('visibilitychange', () => {
 // Histórico
 // ============================================================
 const HISTORY_PAGE = 30;
+
+// Preenche a lista de placas do filtro (busca os veículos se ainda não foram carregados)
+async function fillVehicleFilter() {
+  if (!state.vehicles.length) {
+    const { data } = await supabase.from('vehicles').select('*').eq('ativo', true).order('placa');
+    state.vehicles = data || [];
+  }
+  const sel = $('#f-vehicle');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Todos os veículos</option>' +
+    state.vehicles.map((v) => `<option value="${v.id}">${escapeHtml(v.placa)}${v.descricao ? ' — ' + escapeHtml(v.descricao) : ''}</option>`).join('');
+  sel.value = cur;
+}
 let historyReq = 0;
 
 function historyRange() {
@@ -814,11 +827,7 @@ async function loadHistory(append = false) {
     box.innerHTML = '<div class="loading"><div class="spinner"></div>Carregando…</div>';
     moreBtn.hidden = true;
 
-    const sel = $('#f-vehicle');
-    const cur = sel.value;
-    sel.innerHTML = '<option value="">Todos os veículos</option>' +
-      state.vehicles.map((v) => `<option value="${v.id}">${escapeHtml(v.placa)}</option>`).join('');
-    sel.value = cur;
+    await fillVehicleFilter().catch(() => {});
   } else {
     moreBtn.disabled = true;
     moreBtn.textContent = 'Carregando…';

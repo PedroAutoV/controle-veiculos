@@ -783,21 +783,22 @@ body {
 .filters-head { display: flex; align-items: center; gap: 12px; height: 48px; color: var(--text2); border-bottom: 1px solid var(--divider); margin: 0 -16px 8px; padding: 0 8px 0 16px; }
 .filters-title { flex: 1; font-size: 14px; font-weight: 500; color: var(--text); }
 .filters-head .btn { min-height: 36px; padding: 0 12px; text-transform: uppercase; font-size: 14px; font-weight: 500; }
-.ff { position: relative; padding: 18px 0 0 40px; margin-bottom: 8px; flex: 1; min-width: 0; }
-.ff-row { display: flex; gap: 16px; }
-.ff-row .ff { padding-left: 40px; }
-.ff-icon { position: absolute; left: 0; top: 24px; color: var(--text2); font-size: 24px; }
+.ff { position: relative; display: block; padding: 18px 0 0 40px; margin: 0 0 10px; min-width: 0; }
+.ff-icon { position: absolute; left: 0; top: 26px; color: var(--text2); font-size: 24px; }
 .ff label { position: absolute; left: 40px; top: 0; font-size: 12px; color: var(--text2); transition: color .2s; }
 .ff:focus-within label, .ff:focus-within .ff-icon { color: var(--primary); }
 .ff select, .ff input {
   width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--text);
   background: transparent; border: 0; border-bottom: 1px solid #BDBDBD; border-radius: 0;
-  padding: 6px 0 7px; outline: none; min-height: 36px; appearance: none; -webkit-appearance: none;
+  padding: 0 0 6px; outline: none; height: 36px; line-height: 30px; display: block; text-align: left; appearance: none; -webkit-appearance: none;
 }
 .ff select {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><path fill='%23757575' d='M7 10l5 5 5-5z'/></svg>");
   background-repeat: no-repeat; background-position: right 0 center; padding-right: 28px;
 }
-.ff select:focus, .ff input:focus { border-bottom: 2px solid var(--primary); padding-bottom: 6px; }
+.ff select:focus, .ff input:focus { border-bottom: 2px solid var(--primary); padding-bottom: 5px; }
+.ff input::-webkit-date-and-time-value { text-align: left; margin: 0; padding: 0; min-height: 30px; }
+.ff input::-webkit-datetime-edit { padding: 0; }
+.ff input::-webkit-calendar-picker-indicator { opacity: .6; }
 .filter-hint { margin: 4px 0 0; font-size: 12px; color: var(--text2); line-height: 1.4; }
 #history-more { margin: 8px 0 16px; text-transform: uppercase; font-weight: 500; }
