@@ -79,6 +79,19 @@
     <!-- ====== HISTÓRICO ====== -->
     <section id="view-history" hidden>
       <h2 class="section-title">Histórico de viagens</h2>
+      <div class="filters" id="history-filters">
+        <label>Veículo
+          <select id="f-vehicle"><option value="">Todos</option></select>
+        </label>
+        <label>Data
+          <input type="date" id="f-date">
+        </label>
+        <label>Horário (quem estava com o carro)
+          <input type="time" id="f-time">
+        </label>
+        <button class="btn btn-flat" id="f-clear" type="button">Limpar filtros</button>
+        <p class="filter-hint" id="f-hint"></p>
+      </div>
       <div id="history-content"></div>
     </section>
 

@@ -780,52 +780,109 @@ async function loadHistory() {
       .from('trips')
       .select('*')
       .order('started_at', { ascending: false })
-      .limit(200);
+      .limit(1000);
     if (error) throw error;
+    state.historyTrips = trips || [];
 
-    if (!trips || !trips.length) {
-      box.innerHTML = `<div class="empty-state">${icon('history', 'big-icon')}Nenhuma viagem registrada ainda.</div>`;
-      return;
-    }
+    const sel = $('#f-vehicle');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Todos</option>' +
+      state.vehicles.map((v) => `<option value="${v.id}">${escapeHtml(v.placa)}</option>`).join('');
+    sel.value = cur;
 
-    const vehicles = Object.fromEntries(state.vehicles.map((v) => [v.id, v]));
-
-    box.innerHTML = trips.map((t) => {
-      const v = vehicles[t.vehicle_id] || {};
-      const kmDelta = t.end_km !== null && t.end_km !== undefined
-        ? ` • ${fmtKm(Number(t.end_km) - Number(t.start_km))} km rodados`
-        : '';
-      const status = t.status === 'aberta' ? 'aberta' : 'encerrada';
-      const statusLabel = t.status === 'aberta' ? 'Em uso' : 'Encerrada';
-
-      return `<button class="trip-item" data-trip-id="${t.id}">
-        <div class="trip-avatar">${icon('directions_car')}</div>
-        <div class="trip-body">
-          <div class="trip-row">
-            <span class="plate">${escapeHtml(v.placa || '—')}</span>
-            <span class="badge ${status}">${statusLabel}</span>
-          </div>
-          <div class="trip-user">${icon('person')} ${escapeHtml(t.user_name || '—')}</div>
-          <div class="trip-times">
-            ${icon('schedule')} ${fmtDateTime(t.started_at)} → ${t.ended_at ? fmtDateTime(t.ended_at) : 'em andamento'}
-          </div>
-          <div class="trip-times">
-            ${icon('speed')} ${fmtKm(t.start_km)} → ${fmtKm(t.end_km)} km${kmDelta}
-          </div>
-        </div>
-      </button>`;
-    }).join('');
-
-    box.querySelectorAll('[data-trip-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const trip = trips.find((t) => t.id === btn.dataset.tripId);
-        openTripDetail(trip);
-      });
-    });
+    renderHistory();
   } catch (err) {
     box.innerHTML = `<div class="empty-state">${icon('error_outline', 'big-icon')}Erro ao carregar histórico.<br><small>${escapeHtml(err.message || '')}</small></div>`;
   }
 }
+
+// Filtro: veículo + data (+ horário). Com data e horário mostra quem estava
+// com o carro naquele instante (viagem em andamento nesse momento).
+function filterTrips(trips) {
+  const vehicleId = $('#f-vehicle').value;
+  const date = $('#f-date').value;
+  const time = $('#f-time').value;
+  const now = Date.now();
+  const hint = $('#f-hint');
+  hint.textContent = '';
+
+  let out = trips;
+  if (vehicleId) out = out.filter((t) => t.vehicle_id === vehicleId);
+
+  if (date) {
+    let from, to;
+    if (time) {
+      from = to = new Date(`${date}T${time}:00`).getTime();
+      hint.textContent = 'Mostrando quem estava com o veículo nesse dia e horário.';
+    } else {
+      from = new Date(`${date}T00:00:00`).getTime();
+      to = new Date(`${date}T23:59:59.999`).getTime();
+      hint.textContent = 'Mostrando viagens que ocorreram nesse dia.';
+    }
+    out = out.filter((t) => {
+      const s = new Date(t.started_at).getTime();
+      const e = t.ended_at ? new Date(t.ended_at).getTime() : now;
+      return s <= to && e >= from;
+    });
+  } else if (time) {
+    hint.textContent = 'Escolha também a data para filtrar pelo horário.';
+  }
+  return out;
+}
+
+function renderHistory() {
+  const box = $('#history-content');
+  const all = state.historyTrips || [];
+  const trips = filterTrips(all);
+
+  if (!trips.length) {
+    box.innerHTML = `<div class="empty-state">${icon('history', 'big-icon')}${all.length ? 'Nenhuma viagem com esses filtros.' : 'Nenhuma viagem registrada ainda.'}</div>`;
+    return;
+  }
+
+  const vehicles = Object.fromEntries(state.vehicles.map((v) => [v.id, v]));
+
+  box.innerHTML = trips.map((t) => {
+    const v = vehicles[t.vehicle_id] || {};
+    const kmDelta = t.end_km !== null && t.end_km !== undefined
+      ? ` • ${fmtKm(Number(t.end_km) - Number(t.start_km))} km rodados`
+      : '';
+    const status = t.status === 'aberta' ? 'aberta' : 'encerrada';
+    const statusLabel = t.status === 'aberta' ? 'Em uso' : 'Encerrada';
+
+    return `<button class="trip-item" data-trip-id="${t.id}">
+      <div class="trip-avatar">${icon('directions_car')}</div>
+      <div class="trip-body">
+        <div class="trip-row">
+          <span class="plate">${escapeHtml(v.placa || '—')}</span>
+          <span class="badge ${status}">${statusLabel}</span>
+        </div>
+        <div class="trip-user">${icon('person')} ${escapeHtml(t.user_name || '—')}</div>
+        <div class="trip-times">
+          ${icon('schedule')} ${fmtDateTime(t.started_at)} → ${t.ended_at ? fmtDateTime(t.ended_at) : 'em andamento'}
+        </div>
+        <div class="trip-times">
+          ${icon('speed')} ${fmtKm(t.start_km)} → ${fmtKm(t.end_km)} km${kmDelta}
+        </div>
+      </div>
+    </button>`;
+  }).join('');
+
+  box.querySelectorAll('[data-trip-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const trip = trips.find((t) => t.id === btn.dataset.tripId);
+      openTripDetail(trip);
+    });
+  });
+}
+
+['f-vehicle', 'f-date', 'f-time'].forEach((id) => $('#' + id).addEventListener('input', renderHistory));
+$('#f-clear').addEventListener('click', () => {
+  $('#f-vehicle').value = '';
+  $('#f-date').value = '';
+  $('#f-time').value = '';
+  renderHistory();
+});
 
 // ============================================================
 // Detalhe da viagem (mapa + fotos)

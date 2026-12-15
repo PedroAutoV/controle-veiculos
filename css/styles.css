@@ -771,3 +771,9 @@ body {
 
 .file-field.locked { opacity: .5; }
 .gps-status .btn { margin-left: 8px; }
+
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; padding: 12px; background: #fff; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.filters label { display: flex; flex-direction: column; font-size: 12px; color: #757575; gap: 4px; }
+.filters select, .filters input { font: inherit; font-size: 15px; padding: 8px 4px; border: 0; border-bottom: 1px solid #BDBDBD; background: transparent; color: #212121; }
+.filters label:nth-child(3), .filters .filter-hint, #f-clear { grid-column: 1 / -1; }
+.filter-hint { margin: 0; font-size: 12px; color: var(--primary); }
