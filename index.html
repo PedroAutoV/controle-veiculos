@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1976D2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Controle de retirada e devolução de veículos com horário, quilometragem, fotos e GPS">
+  <title>Controle de Veículos</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+
+  <!-- Fontes: Roboto + Material Icons (estilo Android) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+
+  <!-- ====== APP BAR ====== -->
+  <header id="app-header" hidden>
+    <div class="header-inner">
+      <span class="material-icons header-icon">directions_car</span>
+      <span class="header-title">Controle de Veículos</span>
+      <div class="header-user">
+        <span id="header-email" class="header-email"></span>
+        <button id="btn-logout" class="btn-text">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-main">
+
+    <!-- ====== LOGIN ====== -->
+    <section id="view-login" class="login">
+      <div class="login-card">
+        <div class="login-avatar"><span class="material-icons">directions_car</span></div>
+        <h1>Controle de Veículos</h1>
+        <p class="login-sub">Retirada e devolução com horário, km, fotos e GPS</p>
+
+        <form id="auth-form" autocomplete="on">
+          <div class="tf">
+            <input type="email" id="auth-email" placeholder=" " required autocomplete="email">
+            <label for="auth-email">E-mail</label>
+          </div>
+
+          <div class="tf">
+            <input type="password" id="auth-password" placeholder=" " required minlength="6" autocomplete="current-password">
+            <label for="auth-password">Senha</label>
+            <button type="button" class="pw-toggle" aria-label="Mostrar senha">
+              <span class="material-icons">visibility</span>
+            </button>
+          </div>
+
+          <label class="keep-row">
+            <input type="checkbox" id="keep-connected" checked>
+            <span class="keep-box"><span class="material-icons">check</span></span>
+            Manter conectado
+          </label>
+
+          <p class="auth-error" id="auth-error" hidden></p>
+
+          <button type="submit" class="btn btn-raised btn-primary btn-block" id="auth-submit">Entrar</button>
+          <button type="button" class="btn btn-flat btn-block" id="auth-toggle">Criar conta</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ====== INÍCIO ====== -->
+    <section id="view-home" hidden>
+      <div id="home-content"></div>
+    </section>
+
+    <!-- ====== HISTÓRICO ====== -->
+    <section id="view-history" hidden>
+      <h2 class="section-title">Histórico de viagens</h2>
+      <div id="history-content"></div>
+    </section>
+
+  </main>
+
+  <!-- ====== BOTTOM NAVIGATION ====== -->
+  <nav id="bottom-nav" hidden>
+    <button class="nav-item active" data-view="home">
+      <span class="material-icons">home</span>
+      <span class="nav-label">Início</span>
+    </button>
+    <button class="nav-item" data-view="history">
+      <span class="material-icons">history</span>
+      <span class="nav-label">Histórico</span>
+    </button>
+  </nav>
+
+  <!-- ====== DIALOG: RETIRADA ====== -->
+  <div class="modal" id="modal-start" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="material-icons modal-icon">directions_car</span>
+        <h2>Retirada do veículo</h2>
+        <button class="icon-btn" data-close aria-label="Fechar"><span class="material-icons">close</span></button>
+      </div>
+      <p class="modal-vehicle" id="start-vehicle"></p>
+
+      <div class="tf">
+        <input type="number" id="start-km" placeholder=" " inputmode="decimal" step="0.1" min="0" required>
+        <label for="start-km">Quilometragem atual *</label>
+      </div>
+
+      <label class="file-field">
+        <span class="material-icons">photo_camera</span>
+        <span class="file-label-text">Foto na retirada <em>*</em></span>
+        <span class="file-hint" id="start-photo-hint">Toque para tirar a foto</span>
+        <input type="file" id="start-photo" accept="image/*" capture="environment">
+      </label>
+
+      <div class="gps-status" id="start-gps">
+        <span class="material-icons">my_location</span> Localização: aguardando…
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-flat" data-close>Cancelar</button>
+        <button class="btn btn-raised btn-primary" id="start-confirm">Confirmar retirada</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== DIALOG: DEVOLUÇÃO ====== -->
+  <div class="modal" id="modal-end" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="material-icons modal-icon">assignment_turned_in</span>
+        <h2>Devolução do veículo</h2>
+        <button class="icon-btn" data-close aria-label="Fechar"><span class="material-icons">close</span></button>
+      </div>
+      <p class="modal-vehicle" id="end-vehicle"></p>
+
+      <div class="tf">
+        <input type="number" id="end-km" placeholder=" " inputmode="decimal" step="0.1" min="0" required>
+        <label for="end-km">Quilometragem final *</label>
+      </div>
+
+      <label class="file-field">
+        <span class="material-icons">photo_camera</span>
+        <span class="file-label-text">Foto na devolução <em>*</em></span>
+        <span class="file-hint" id="end-photo-hint">Toque para tirar a foto</span>
+        <input type="file" id="end-photo" accept="image/*" capture="environment">
+      </label>
+
+      <div class="gps-status" id="end-gps">
+        <span class="material-icons">my_location</span> Localização: aguardando…
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-flat" data-close>Cancelar</button>
+        <button class="btn btn-raised btn-danger" id="end-confirm">Encerrar viagem</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== DIALOG: DETALHE DA VIAGEM ====== -->
+  <div class="modal" id="modal-detail" hidden>
+    <div class="modal-card modal-card--wide">
+      <div class="modal-header">
+        <span class="material-icons modal-icon">place</span>
+        <h2 id="detail-title">Viagem</h2>
+        <button class="icon-btn" data-close aria-label="Fechar"><span class="material-icons">close</span></button>
+      </div>
+
+      <div id="detail-map" class="detail-map"></div>
+
+      <div class="detail-grid" id="detail-info"></div>
+
+      <div class="photo-row" id="detail-photos"></div>
+
+      <div class="modal-actions">
+        <button class="btn btn-flat" data-close>Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

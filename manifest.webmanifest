@@ -1,0 +1,20 @@
+{
+  "name": "Controle de Veículos",
+  "short_name": "Veículos",
+  "description": "Registro de retirada e devolução de veículos com horário, quilometragem, fotos e GPS",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ECEFF1",
+  "theme_color": "#1976D2",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
