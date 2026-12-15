@@ -105,3 +105,9 @@ insert into public.vehicles (placa, descricao) values
   ('ABC1234', 'Veículo 1'),
   ('DEF5678', 'Veículo 2')
 on conflict (placa) do nothing;
+-- Libera as tabelas para usuarios logados (necessario em projetos novos do Supabase)
+grant usage on schema public to authenticated;
+grant select on public.vehicles to authenticated;
+grant select, insert, update on public.trips to authenticated;
+grant select, insert on public.trip_points to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
