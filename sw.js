@@ -1,5 +1,5 @@
 // Service Worker — mantém o app funcionando e atualiza quando online
-const CACHE = 'controle-veiculos-v6';
+const CACHE = 'controle-veiculos-v7';
 
 const ASSETS = [
   './',

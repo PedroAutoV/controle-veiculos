@@ -292,6 +292,19 @@ document.querySelectorAll('.modal').forEach((modal) => {
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
 });
 
+// Ampliar fotos do detalhe da viagem
+document.addEventListener('click', (e) => {
+  const img = e.target.closest('img.zoomable');
+  if (!img) return;
+  const box = $('#lightbox-img');
+  box.src = img.src;
+  box.alt = img.alt;
+  openModal('modal-lightbox');
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal('modal-lightbox');
+});
+
 // ============================================================
 // Autenticação
 // ============================================================
@@ -958,11 +971,11 @@ async function openTripDetail(t) {
   const endPhoto = publicUrl(t.end_photo_path);
   $('#detail-photos').innerHTML = `
     <div class="photo-box">
-      ${startPhoto ? `<img src="${startPhoto}" alt="Foto da retirada" loading="lazy">` : '<div class="none">sem foto</div>'}
+      ${startPhoto ? `<img class="zoomable" src="${startPhoto}" alt="Foto da retirada" loading="lazy">` : '<div class="none">sem foto</div>'}
       <div class="cap">Foto da retirada</div>
     </div>
     <div class="photo-box">
-      ${endPhoto ? `<img src="${endPhoto}" alt="Foto da devolução" loading="lazy">` : '<div class="none">sem foto</div>'}
+      ${endPhoto ? `<img class="zoomable" src="${endPhoto}" alt="Foto da devolução" loading="lazy">` : '<div class="none">sem foto</div>'}
       <div class="cap">Foto da devolução</div>
     </div>
   `;
